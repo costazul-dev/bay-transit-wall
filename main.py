@@ -53,6 +53,14 @@ def refresh_all(
         arrivals_by_stop[stop_code] = arrivals
         last_success_by_stop[stop_code] = now
         logger.info("fetched %d arrivals for stop %s", len(arrivals), stop_code)
+        for arrival in arrivals:
+            if arrival.expected < now:
+                logger.info(
+                    "past due: line %s at stop %s, %.0fs past due",
+                    arrival.line,
+                    stop_code,
+                    (now - arrival.expected).total_seconds(),
+                )
 
 
 def run_showcase(config: dict, pinned: str | None, stale: bool) -> None:
@@ -100,6 +108,7 @@ def main() -> None:
     stops = unique_stops(rows_config)
     interval = fetch_interval_seconds(len(stops), config["api"]["max_requests_per_hour"])
     max_age_seconds = 2 * interval
+    grace_seconds = display_config.get("arrival_grace_seconds", 60)
     logger.info("polling %d stops every %.0fs", len(stops), interval)
 
     backend = load_backend(display_config["backend"])
@@ -116,7 +125,7 @@ def main() -> None:
         if next_fetch_at is None or now >= next_fetch_at:
             refresh_all(api_key, agency, stops, arrivals_by_stop, last_success_by_stop, now)
             next_fetch_at = now + timedelta(seconds=interval)
-        rows = build_rows(rows_config, arrivals_by_stop, last_success_by_stop, now, max_age_seconds)
+        rows = build_rows(rows_config, arrivals_by_stop, last_success_by_stop, now, max_age_seconds, grace_seconds)
         draw_rows(canvas, backend, font, rows, colors)
         canvas = show(matrix, canvas)
         time.sleep(display_config["redraw_seconds"])
