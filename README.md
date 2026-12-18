@@ -40,11 +40,12 @@ requirements-dev.txt     Runtime + development dependencies
 
 ## Local Development (macOS)
 
-Requires Python 3.11 (the version shipped with Raspberry Pi OS Bookworm).
+Requires Python 3.11 or newer. Raspberry Pi OS Bookworm ships 3.11; Debian 13
+(trixie), used on the verified Pi 4, ships 3.13.
 On macOS the display is rendered with `RGBMatrixEmulator` instead of real hardware.
 
 ```bash
-python3.11 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 

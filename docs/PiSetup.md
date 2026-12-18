@@ -9,10 +9,15 @@ dark when the process exits.
 
 ## Hardware Constraints
 
+- **Verified setup.** A Raspberry Pi 4 Model B running Debian 13 (trixie), the
+  Adafruit RGB Matrix HAT, and the [Adafruit 6484](https://www.adafruit.com/product/6484)
+  128x64 panel, with `gpio_slowdown: 4`.
 - **No Raspberry Pi 5.** [hzeller/rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix)
-  does not support it. Supported targets include the Pi 4, Pi 3B+, and Pi Zero 2 W.
-- **Dedicated 5V/4A supply.** The [Adafruit 6484](https://www.adafruit.com/product/6484)
-  panel can draw up to 4A at 5V. Power it from its own supply, not from the Pi.
+  does not support it. Other supported targets include the Pi 3B+ and Pi Zero 2 W;
+  a Pi Zero 2 W needs a 2x20 GPIO header soldered on before the HAT can be seated.
+- **Dedicated 5V/4A supply.** The panel can draw up to 4A at 5V. Plug the supply
+  into the HAT's DC jack, which powers both the panel and the Pi, and leave the
+  Pi's own USB power port empty.
 - **`E` address line required.** The panel is 1/32 scan and uses 5 address
   lines. The Adafruit RGB Matrix Bonnet and HAT need a jumper soldered to
   enable `E`; see the
@@ -39,15 +44,31 @@ and test tools that are not needed on the Pi.
 ## Build the `rgbmatrix` Bindings
 
 The `rgbmatrix` Python module is built from source and is not in
-`requirements.txt`. Follow the upstream
-[`bindings/python/README.md`](https://github.com/hzeller/rpi-rgb-led-matrix/blob/master/bindings/python/README.md)
-to build and install it with the Pi's system `python3`, so the
-`--system-site-packages` virtualenv picks it up.
+`requirements.txt`. On trixie the bindings build with scikit-build-core and
+CMake, a system-wide `pip install` is blocked as an externally managed
+environment, and the build needs Pillow's `Imaging.h` header, which Pillow
+wheels do not ship. Install them into the app's virtualenv:
+
+```bash
+sudo apt install -y cmake
+git clone https://github.com/hzeller/rpi-rgb-led-matrix.git ~/rpi-rgb-led-matrix
+
+# Pillow source matching the venv's Pillow version, for src/libImaging/Imaging.h
+cd ~
+/opt/bay-transit-wall/.venv/bin/pip download pillow==13.0.0 --no-binary :all: --no-deps -d ~/pillow-src
+tar -xzf ~/pillow-src/pillow-13.0.0.tar.gz -C ~/pillow-src
+
+sudo env CPATH=$HOME/pillow-src/pillow-13.0.0/src/libImaging \
+  /opt/bay-transit-wall/.venv/bin/pip install ~/rpi-rgb-led-matrix
+```
+
+The Pillow version must match `pillow` in `requirements.txt`; change both
+`13.0.0` values above if that pin changes.
 
 Check that it imports from the virtualenv:
 
 ```bash
-/opt/bay-transit-wall/.venv/bin/python -c "import rgbmatrix"
+/opt/bay-transit-wall/.venv/bin/python -c "import rgbmatrix, rgbmatrix.graphics"
 ```
 
 ## Disable Onboard Audio
@@ -73,9 +94,12 @@ In `config.yaml`:
 
 - Set `display.backend: hardware`.
 - Set the real `stop_code` for each row.
-- Tune `display.hardware.gpio_slowdown` for the Pi model. Faster boards need a
-  higher value; raise it if the panel flickers or shows garbage, lower it if the
-  refresh rate is too low. Upstream's README lists starting values per model.
+- Set `display.hardware.rgb_sequence: BGR` for the Adafruit 6484 panel, which is
+  wired BGR; with the default `RGB`, red and blue are swapped.
+- Tune `display.hardware.gpio_slowdown` for the Pi model. `4` works on the Pi 4.
+  Faster boards need a higher value; raise it if the panel flickers or shows
+  garbage, lower it if the refresh rate is too low. Upstream's README lists
+  starting values per model.
 
 Run once in the foreground to check the panel before installing the service:
 

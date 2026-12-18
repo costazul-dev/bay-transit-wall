@@ -38,6 +38,8 @@ display:
     rows: 64
     cols: 128
     hardware_mapping: adafruit-hat
+    # Pi 4: 4. Pi 3: 1. Raise it if the panel shows sparkle or garbage.
     gpio_slowdown: 4
-    # Panel's color channel order; set to BGR (or another order) if red and blue look swapped.
+    # Panel's color channel order; the Adafruit 6484 is wired BGR. Set BGR (or another order)
+    # if red and blue look swapped.
     rgb_sequence: RGB
