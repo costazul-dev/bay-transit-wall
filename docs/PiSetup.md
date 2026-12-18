@@ -148,6 +148,63 @@ sudo systemctl reset-failed bay-transit-wall
 sudo systemctl start bay-transit-wall
 ```
 
-After pulling new code, apply it with `sudo systemctl restart bay-transit-wall`.
-If the unit file itself changed, copy it again and run
-`sudo systemctl daemon-reload` first.
+To apply new code or config, see [Updating the Device](#updating-the-device).
+
+## Protect the SD Card
+
+The display is unplugged and powered back on without a shutdown, and a power cut
+can corrupt a writable root filesystem on the SD card. The overlay filesystem
+makes the root filesystem read-only and holds all writes in RAM, so nothing on
+the card changes while the Pi runs.
+
+Enable it once setup is complete and the service runs correctly:
+
+```bash
+sudo raspi-config
+```
+
+Under Performance Options → Overlay File System, enable the overlay, and answer
+yes to write-protecting the boot partition. Reboot when prompted.
+
+Verify that the root filesystem is the overlay:
+
+```bash
+findmnt /
+```
+
+The `FSTYPE` column shows `overlay`.
+
+The app writes nothing to the SD card: the persisted fetch state lives in
+`/run/bay-transit-wall`, which is in RAM. With the overlay enabled, everything
+else written at runtime is lost at reboot too:
+
+- `journalctl` logs, including those of a crash before the reboot.
+- Any edit to `config.yaml`, `.env`, the unit file, or other files on the root
+  filesystem. Make changes with the overlay disabled, as described in
+  [Updating the Device](#updating-the-device).
+
+## Updating the Device
+
+With the overlay enabled, `git pull` and file edits appear to work but are gone
+after the next reboot. Disable the overlay first:
+
+1. Run `sudo raspi-config`, disable the overlay under Performance Options →
+   Overlay File System, along with the boot partition write protection, and
+   reboot.
+2. Pull the new code and install its dependencies:
+
+   ```bash
+   cd /opt/bay-transit-wall && sudo git pull && sudo .venv/bin/pip install -r requirements.txt
+   ```
+
+   Edit `config.yaml` or `.env` if the change needs it. If the unit file
+   changed, copy it again and reload systemd:
+
+   ```bash
+   sudo cp /opt/bay-transit-wall/deploy/bay-transit-wall.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   ```
+
+3. Run `sudo raspi-config`, re-enable the overlay and the boot partition write
+   protection, and reboot. The service starts with the new code at boot, and
+   `findmnt /` shows `overlay` again.
