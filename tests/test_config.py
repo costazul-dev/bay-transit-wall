@@ -67,3 +67,34 @@ def test_empty_state_path_is_rejected(example_config):
     config["state_path"] = ""
     with pytest.raises(ValueError, match="state_path must be a non-empty string"):
         validate_config(config)
+
+
+def test_missing_night_section_is_rejected(example_config):
+    config = copy.deepcopy(example_config)
+    del config["night"]
+    with pytest.raises(ValueError, match="missing night.resume_polling.*missing night.tick_seconds"):
+        validate_config(config)
+
+
+@pytest.mark.parametrize("value", ["5am", "25:00", 500])
+def test_bad_resume_polling_is_rejected(example_config, value):
+    config = copy.deepcopy(example_config)
+    config["night"]["resume_polling"] = value
+    with pytest.raises(ValueError, match="night.resume_polling"):
+        validate_config(config)
+
+
+@pytest.mark.parametrize("value", [0, -1, "fast"])
+def test_bad_tick_seconds_is_rejected(example_config, value):
+    config = copy.deepcopy(example_config)
+    config["night"]["tick_seconds"] = value
+    with pytest.raises(ValueError, match="night.tick_seconds"):
+        validate_config(config)
+
+
+@pytest.mark.parametrize("value", [101, -5, 1.5, True])
+def test_bad_night_brightness_is_rejected(example_config, value):
+    config = copy.deepcopy(example_config)
+    config["display"]["night_brightness"] = value
+    with pytest.raises(ValueError, match="display.night_brightness"):
+        validate_config(config)

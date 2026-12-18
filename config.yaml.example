@@ -43,6 +43,8 @@ display:
   arrival_grace_seconds: 60
   font: fonts/9x18.bdf
   brightness: 60
+  # Brightness (0-100) while the night scene is shown; switched to without a fade.
+  night_brightness: 15
   hardware:
     rows: 64
     cols: 128
@@ -52,3 +54,11 @@ display:
     # Panel's color channel order; the Adafruit 6484 is wired BGR. Set BGR (or another order)
     # if red and blue look swapped.
     rgb_sequence: RGB
+
+# Night mode starts when every row shows `--` on fresh data. No 511 requests are made
+# until resume_polling, local 24-hour time (set the Pi's timezone); then fetching resumes
+# and the departures return on the first round with any arrivals.
+night:
+  resume_polling: "05:00"
+  # Frame interval while the night scene is shown.
+  tick_seconds: 0.25
