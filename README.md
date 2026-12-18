@@ -56,9 +56,10 @@ python main.py                       # or: python main.py --config path/to/confi
 pytest
 ```
 
-`main.py` logs to stdout. A failed fetch for a stop is logged and the previous
-arrivals are kept; once they are older than twice the fetch interval the row's
-times turn yellow.
+`main.py` logs to stdout. A line with no upcoming arrivals shows a gray `--`.
+A failed fetch for a stop is logged and the previous arrivals are kept; once
+they are older than twice the fetch interval the row's times, or its `--`, turn
+yellow.
 
 511 keys are limited to 60 requests/hour by default. The fetch interval is
 derived from the number of distinct stop codes and `api.max_requests_per_hour`

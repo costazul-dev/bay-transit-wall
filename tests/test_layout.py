@@ -98,8 +98,14 @@ def test_build_row_stale_data_is_yellow():
     assert row.text_color == "yellow"
 
 
-def test_build_row_no_arrivals_is_yellow_dashes():
+def test_build_row_no_arrivals_is_gray_dashes():
     row = build_row(ROW_22, [arrival("14", 3)], NOW, NOW, MAX_AGE)
+    assert row.text == "--"
+    assert row.text_color == "gray"
+
+
+def test_build_row_stale_no_arrivals_is_yellow_dashes():
+    row = build_row(ROW_22, [], None, NOW, MAX_AGE)
     assert row.text == "--"
     assert row.text_color == "yellow"
 
