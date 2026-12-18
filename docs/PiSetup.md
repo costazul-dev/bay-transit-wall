@@ -115,8 +115,14 @@ initialization, so the app and the service run as root.
 ```bash
 sudo cp /opt/bay-transit-wall/deploy/bay-transit-wall.service /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo systemctl enable systemd-time-wait-sync
 sudo systemctl enable --now bay-transit-wall
 ```
+
+The Pi has no real-time clock, so after a power cut the system time is wrong
+until NTP syncs, and countdowns computed from it are wrong too. The unit orders
+itself after `time-sync.target`; enabling `systemd-time-wait-sync` makes that
+target wait for an actual NTP sync instead of being reached immediately.
 
 View logs:
 
@@ -124,5 +130,18 @@ View logs:
 journalctl -u bay-transit-wall -f
 ```
 
-The unit restarts the app 10 seconds after any exit. After pulling new code,
-apply it with `sudo systemctl restart bay-transit-wall`.
+The unit restarts the app 30 seconds after any exit. Because every startup
+fetches all stops, a crash loop would burn through the 511 API key's 60
+requests/hour quickly, so the unit allows at most 5 starts in 10 minutes. Past
+that, systemd stops restarting it and `systemctl status bay-transit-wall` shows
+`start-limit-hit`. Fix the cause (check `journalctl -u bay-transit-wall`), then
+recover with:
+
+```bash
+sudo systemctl reset-failed bay-transit-wall
+sudo systemctl start bay-transit-wall
+```
+
+After pulling new code, apply it with `sudo systemctl restart bay-transit-wall`.
+If the unit file itself changed, copy it again and run
+`sudo systemctl daemon-reload` first.
