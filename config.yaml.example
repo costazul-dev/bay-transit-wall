@@ -39,3 +39,5 @@ display:
     cols: 128
     hardware_mapping: adafruit-hat
     gpio_slowdown: 4
+    # Panel's color channel order; set to BGR (or another order) if red and blue look swapped.
+    rgb_sequence: RGB

@@ -28,7 +28,10 @@ def load_backend(name: str) -> ModuleType:
     """The matrix module for `"emulator"` or `"hardware"`; imported here because `rgbmatrix` only exists on the Pi."""
     if name not in BACKEND_MODULES:
         raise ValueError(f"unknown display backend {name!r}; expected one of {sorted(BACKEND_MODULES)}")
-    return importlib.import_module(BACKEND_MODULES[name])
+    module = importlib.import_module(BACKEND_MODULES[name])
+    # `rgbmatrix/__init__.py` does not import its `graphics` submodule, so load it to make `backend.graphics` resolve.
+    importlib.import_module(f"{module.__name__}.graphics")
+    return module
 
 
 def create_matrix(backend: ModuleType, display_config: dict):
@@ -39,6 +42,7 @@ def create_matrix(backend: ModuleType, display_config: dict):
     options.cols = hardware["cols"]
     options.hardware_mapping = hardware["hardware_mapping"]
     options.gpio_slowdown = hardware["gpio_slowdown"]
+    options.led_rgb_sequence = hardware.get("rgb_sequence", "RGB")
     options.brightness = display_config["brightness"]
     return backend.RGBMatrix(options=options)
 
@@ -86,13 +90,19 @@ def draw_row(canvas, backend: ModuleType, font, y: int, row: Row, colors: dict) 
 
 
 def draw_rows(canvas, backend: ModuleType, font, rows: list[Row], colors: dict) -> None:
-    """Clear the canvas and draw each row in an equal share of the panel height."""
+    """Clear the canvas and spread the rows evenly, first at the top edge and last at the bottom edge."""
     canvas.Clear()
     if not rows:
         return
-    row_height = PANEL_HEIGHT // len(rows)
     for index, row in enumerate(rows):
-        draw_row(canvas, backend, font, index * row_height, row, colors)
+        draw_row(canvas, backend, font, row_top(index, len(rows), font.height), row, colors)
+
+
+def row_top(index: int, count: int, row_height: int) -> int:
+    """Top y of row `index` of `count` rows `row_height` tall, spaced so the last row ends at the panel's bottom."""
+    if count == 1:
+        return 0
+    return round(index * (PANEL_HEIGHT - row_height) / (count - 1))
 
 
 def draw_image(canvas, image, x: int, y: int) -> None:
