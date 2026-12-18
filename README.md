@@ -61,6 +61,12 @@ A failed fetch for a stop is logged and the previous arrivals are kept; once
 they are older than twice the fetch interval the row's times, or its `--`, turn
 yellow.
 
+After each fetch round `main.py` saves the fetch schedule and cached arrivals to
+`state_path`, and reloads them at startup, so a restart keeps the rows and does
+not refetch before the interval is up. `/run` does not exist on macOS: point
+`state_path` at a writable path such as `tmp/state.json` there. A `config.yaml`
+copied before this key existed fails validation until `state_path` is added.
+
 511 keys are limited to 60 requests/hour by default. The fetch interval is
 derived from the number of distinct stop codes and `api.max_requests_per_hour`
 (default `50`).

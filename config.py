@@ -97,6 +97,11 @@ def validate_config(config: dict) -> None:
         elif not _is_rgb(colors[name]):
             problems.append(f"colors.{name} must be a list of three ints in 0-255")
 
+    if "state_path" not in config:
+        problems.append("missing state_path")
+    elif not (isinstance(config["state_path"], str) and config["state_path"]):
+        problems.append("state_path must be a non-empty string")
+
     display = config.get("display")
     if isinstance(display, dict):
         if "backend" in display and display["backend"] not in BACKEND_MODULES:

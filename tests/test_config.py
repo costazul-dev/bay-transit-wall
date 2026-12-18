@@ -53,3 +53,17 @@ def test_every_problem_is_listed(example_config):
     assert "missing api.agency" in message
     assert "colors.dim" in message
     assert "rows[1].stop_code" in message
+
+
+def test_missing_state_path_is_rejected(example_config):
+    config = copy.deepcopy(example_config)
+    del config["state_path"]
+    with pytest.raises(ValueError, match="missing state_path"):
+        validate_config(config)
+
+
+def test_empty_state_path_is_rejected(example_config):
+    config = copy.deepcopy(example_config)
+    config["state_path"] = ""
+    with pytest.raises(ValueError, match="state_path must be a non-empty string"):
+        validate_config(config)
