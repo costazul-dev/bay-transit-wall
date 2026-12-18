@@ -32,6 +32,9 @@ colors:
 display:
   backend: emulator  # emulator | hardware
   redraw_seconds: 15
+  # Seconds after its predicted time that an arrival keeps showing as 0 instead of being
+  # dropped. main.py uses 60 when this key is absent.
+  arrival_grace_seconds: 60
   font: fonts/9x18.bdf
   brightness: 60
   hardware:

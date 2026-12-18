@@ -49,6 +49,23 @@ def test_next_minutes_keeps_arriving_now():
     assert next_minutes([arrival("22", 0.5)], "22", NOW) == [0]
 
 
+def test_next_minutes_keeps_just_passed_arrival_as_zero():
+    assert next_minutes([arrival("22", -0.5)], "22", NOW, grace_seconds=60) == [0]
+
+
+def test_next_minutes_keeps_arrival_at_grace_boundary():
+    assert next_minutes([arrival("22", -1)], "22", NOW, grace_seconds=60) == [0]
+
+
+def test_next_minutes_drops_arrival_past_grace():
+    assert next_minutes([arrival("22", -1.5)], "22", NOW, grace_seconds=60) == []
+
+
+def test_next_minutes_clamped_zero_sorts_first_and_counts_toward_limit():
+    arrivals = [arrival("22", 24), arrival("22", 11), arrival("22", -0.5), arrival("22", 3)]
+    assert next_minutes(arrivals, "22", NOW, limit=3, grace_seconds=60) == [0, 3, 11]
+
+
 def test_is_stale_when_never_fetched():
     assert is_stale(None, NOW, MAX_AGE)
 
@@ -96,6 +113,12 @@ def test_build_rows_maps_each_row_to_its_stop():
         Row(line="22", badge_color="blue", text="5", text_color="white"),
         Row(line="T", badge_color="red", text="--", text_color="yellow"),
     ]
+
+
+def test_build_rows_passes_grace_seconds():
+    arrivals_by_stop = {"11111": [arrival("22", 5), arrival("22", -0.5)]}
+    rows = build_rows([ROW_22], arrivals_by_stop, {"11111": NOW}, NOW, MAX_AGE, grace_seconds=60)
+    assert rows[0].text == "0, 5"
 
 
 def t_arrival(direction: str, minutes: float) -> Arrival:

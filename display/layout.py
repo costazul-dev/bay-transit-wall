@@ -24,18 +24,30 @@ def minutes_until(expected: datetime, now: datetime) -> int:
 
 
 def next_minutes(
-    arrivals: list[Arrival], line: str, now: datetime, limit: int = 3, direction: str | None = None
+    arrivals: list[Arrival],
+    line: str,
+    now: datetime,
+    limit: int = 3,
+    direction: str | None = None,
+    grace_seconds: float = 0,
 ) -> list[int]:
-    """Upcoming countdowns for `line`, soonest first, past arrivals dropped, at most `limit`.
+    """Upcoming countdowns for `line`, soonest first, at most `limit`.
+
+    An arrival stays for `grace_seconds` after its predicted time and shows as `0`, so a bus
+    running behind its last fetched prediction is not dropped while it is still approaching.
+    Arrivals further past due are dropped. The default of `0` keeps only arrivals not yet
+    due; the effective default comes from `display.arrival_grace_seconds` in `main.py`.
 
     When `direction` is given, only arrivals whose `DirectionRef` matches it are counted.
     """
     minutes = (
-        minutes_until(a.expected, now)
+        max(0, minutes_until(a.expected, now))
         for a in arrivals
-        if a.line == line and (direction is None or a.direction == direction)
+        if a.line == line
+        and (direction is None or a.direction == direction)
+        and (a.expected - now).total_seconds() >= -grace_seconds
     )
-    return sorted(m for m in minutes if m >= 0)[:limit]
+    return sorted(minutes)[:limit]
 
 
 def is_stale(last_success: datetime | None, now: datetime, max_age_seconds: float) -> bool:
@@ -58,9 +70,12 @@ def build_row(
     last_success: datetime | None,
     now: datetime,
     max_age_seconds: float,
+    grace_seconds: float = 0,
 ) -> Row:
     """One display row; text is yellow when the stop's data is stale or the line has no arrivals."""
-    minutes = next_minutes(arrivals, row_config["line"], now, direction=row_config.get("direction"))
+    minutes = next_minutes(
+        arrivals, row_config["line"], now, direction=row_config.get("direction"), grace_seconds=grace_seconds
+    )
     stale = is_stale(last_success, now, max_age_seconds)
     return Row(
         line=row_config["line"],
@@ -76,6 +91,7 @@ def build_rows(
     last_success_by_stop: dict[str, datetime | None],
     now: datetime,
     max_age_seconds: float,
+    grace_seconds: float = 0,
 ) -> list[Row]:
     """Build every configured row, looking up arrivals and freshness by each row's `stop_code`."""
     return [
@@ -85,6 +101,7 @@ def build_rows(
             last_success_by_stop.get(row_config["stop_code"]),
             now,
             max_age_seconds,
+            grace_seconds,
         )
         for row_config in rows_config
     ]
