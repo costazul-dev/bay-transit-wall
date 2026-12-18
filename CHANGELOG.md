@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Hardware backend: import `rgbmatrix.graphics` explicitly, pass
+  `display.hardware.rgb_sequence` to the matrix for BGR-wired panels, and space
+  rows so the last one ends at the panel's bottom edge.
+
+### Changed
+- `docs/PiSetup.md` documents the verified Pi 4 / Debian 13 (trixie) setup: building
+  the `rgbmatrix` bindings into the virtualenv with CMake and Pillow's `Imaging.h`,
+  `rgb_sequence: BGR` for the Adafruit 6484, and powering the Pi through the HAT's
+  DC jack.
+- `README.md` requires Python 3.11 or newer instead of exactly 3.11.
+
 ## [0.1.0] - 2026-11-25
 
 ### Added
