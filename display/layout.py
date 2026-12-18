@@ -72,7 +72,8 @@ def build_row(
     max_age_seconds: float,
     grace_seconds: float = 0,
 ) -> Row:
-    """One display row; text is yellow when the stop's data is stale or the line has no arrivals."""
+    """One display row; text is yellow when the stop's data is stale, gray when the line has no
+    arrivals, and white otherwise."""
     minutes = next_minutes(
         arrivals, row_config["line"], now, direction=row_config.get("direction"), grace_seconds=grace_seconds
     )
@@ -81,7 +82,7 @@ def build_row(
         line=row_config["line"],
         badge_color=row_config["color"],
         text=format_times(minutes),
-        text_color="yellow" if stale or not minutes else "white",
+        text_color="yellow" if stale else "gray" if not minutes else "white",
     )
 
 
