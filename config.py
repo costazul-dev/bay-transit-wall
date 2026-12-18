@@ -5,13 +5,107 @@ import os
 import dotenv
 import yaml
 
+from display.render import BACKEND_MODULES
+
 API_KEY_VAR = "API_511_KEY"
+
+REQUIRED_KEYS = (
+    "api.agency",
+    "api.max_requests_per_hour",
+    "rows",
+    "colors",
+    "display.backend",
+    "display.redraw_seconds",
+    "display.font",
+    "display.brightness",
+    "display.hardware.rows",
+    "display.hardware.cols",
+    "display.hardware.hardware_mapping",
+    "display.hardware.gpio_slowdown",
+)
+# Colors the drawing code names directly, in addition to each row's `color`.
+FIXED_COLORS = ("white", "yellow", "gray", "dim")
 
 
 def load_config(path: str) -> dict:
-    """The parsed YAML config at `path`."""
+    """The parsed YAML config at `path`, after `validate_config`."""
     with open(path, encoding="utf-8") as file:
-        return yaml.safe_load(file)
+        config = yaml.safe_load(file)
+    validate_config(config)
+    return config
+
+
+def _lookup(config: dict, dotted: str):
+    """The value at `dotted` (e.g. `"display.hardware.rows"`), or `KeyError` if any part is missing."""
+    value = config
+    for part in dotted.split("."):
+        if not isinstance(value, dict) or part not in value:
+            raise KeyError(dotted)
+        value = value[part]
+    return value
+
+
+def _is_rgb(value) -> bool:
+    """True for a list of three ints in 0-255."""
+    return (
+        isinstance(value, list)
+        and len(value) == 3
+        and all(isinstance(channel, int) and not isinstance(channel, bool) and 0 <= channel <= 255 for channel in value)
+    )
+
+
+def validate_config(config: dict) -> None:
+    """Raise `ValueError` listing every problem in `config`, so a bad `config.yaml` fails before the first fetch."""
+    if not isinstance(config, dict):
+        raise ValueError("config.yaml: expected a mapping at the top level")
+
+    problems = []
+    for dotted in REQUIRED_KEYS:
+        try:
+            _lookup(config, dotted)
+        except KeyError:
+            problems.append(f"missing {dotted}")
+
+    colors = config.get("colors")
+    if not isinstance(colors, dict):
+        if "colors" in config:
+            problems.append("colors must be a mapping of name to [r, g, b]")
+        colors = {}
+
+    rows = config.get("rows")
+    if rows is not None and not (isinstance(rows, list) and rows):
+        problems.append("rows must be a non-empty list")
+        rows = []
+    color_names = list(FIXED_COLORS)
+    for index, row in enumerate(rows or []):
+        if not isinstance(row, dict):
+            problems.append(f"rows[{index}] must be a mapping")
+            continue
+        for key in ("line", "stop_code"):
+            if not (isinstance(row.get(key), str) and row[key]):
+                problems.append(f"rows[{index}].{key} must be a non-empty string")
+        if "direction" in row and not isinstance(row["direction"], str):
+            problems.append(f"rows[{index}].direction must be a string")
+        if "color" not in row:
+            problems.append(f"rows[{index}].color is missing")
+        elif row["color"] not in color_names:
+            color_names.append(row["color"])
+
+    for name in color_names:
+        if name not in colors:
+            problems.append(f"colors.{name} is missing")
+        elif not _is_rgb(colors[name]):
+            problems.append(f"colors.{name} must be a list of three ints in 0-255")
+
+    display = config.get("display")
+    if isinstance(display, dict):
+        if "backend" in display and display["backend"] not in BACKEND_MODULES:
+            problems.append(f"display.backend {display['backend']!r} must be one of {sorted(BACKEND_MODULES)}")
+        if "font" in display and not os.path.isfile(str(display["font"])):
+            problems.append(f"display.font {display['font']!r} does not exist")
+
+    if problems:
+        raise ValueError("invalid config: " + "; ".join(problems))
 
 
 def load_api_key() -> str:
