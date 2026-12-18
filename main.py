@@ -94,7 +94,11 @@ def main() -> None:
 
     logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+    except ValueError as error:
+        logger.error("%s: %s", args.config, error)
+        sys.exit(2)
     if args.showcase or args.layout or args.stale:
         run_showcase(config, args.layout, args.stale)
         return
