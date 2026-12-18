@@ -22,8 +22,10 @@ transit/                 511 API access and response parsing
 display/                 Layout and rendering on the LED matrix
 display/designs.py       Candidate layouts A-E drawn from showcase cards
 display/showcase.py      Sample cards and timing for showcase mode
+display/night.py         Night scene: 24-hour clock, moon, stars, sleeping monkey
 assets/                  PNG pixel art drawn on the display
 assets/icons/            Vehicle icons for layouts D and E
+assets/night/            Moon, branch, monkey and z sprites for the night scene
 fonts/                   BDF fonts
 tests/                   pytest suite
 tests/fixtures/          Trimmed real 511 responses, stop and trip IDs anonymized, times shifted
@@ -82,12 +84,19 @@ layouts can be compared in the emulator at `http://localhost:8888`. It makes no
 python main.py --showcase            # cycle layouts A-E, 15 s each
 python main.py --layout C            # hold one layout
 python main.py --stale               # draw times in yellow, as for stale data
+python main.py --night               # preview the night scene with the local time
 ```
 
 `--layout` and `--stale` each imply `--showcase` and can be combined. Rotating
 layouts (A, C, D) switch lines every 5 s. A `config.yaml` copied before showcase
 mode existed needs `gray: [120, 120, 120]` and `dim: [60, 60, 60]` added to
 `colors`; see `config.yaml.example`.
+
+`--night` draws the night scene from `display/night.py` instead: the local time
+as a 24-hour clock, a moon, twinkling stars, and a monkey asleep on a branch,
+breathing once every 6 s. The art is drafted in `assets/night/`
+(`moon.png`, `branch.png`, `monkey_0.png` to `monkey_3.png`, `z_0.png`,
+`z_1.png`) and can be redrawn in Pixelorama following the steps below.
 
 ### Assets
 

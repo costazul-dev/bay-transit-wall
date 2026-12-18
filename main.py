@@ -5,7 +5,8 @@ Fetching and drawing run on separate cadences. Each stop is fetched every
 `display.redraw_seconds` from cached arrivals so countdowns keep ticking between fetches.
 
 `--showcase` instead cycles the candidate layouts in `display/designs.py` with sample
-data and makes no API requests.
+data and makes no API requests. `--night` likewise draws only the night scene from
+`display/night.py`, for previewing its art.
 """
 
 import argparse
@@ -17,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from config import load_api_key, load_config
 from display.designs import DESIGNS, load_icons
 from display.layout import build_rows
+from display.night import draw_night, load_night_assets
 from display.render import create_matrix, draw_rows, load_backend, load_font, load_fonts, show
 from display.showcase import LAYOUT_SECONDS, LAYOUTS, LINE_SECONDS, SAMPLE_CARDS, TICK_SECONDS, showcase_frame
 from state import load_state, save_state
@@ -24,6 +26,8 @@ from transit.fetch import fetch_interval_seconds, get_stop_monitoring
 from transit.parse import Arrival, parse_arrivals
 
 logger = logging.getLogger("bay_transit_wall")
+
+NIGHT_TICK_SECONDS = 0.1
 
 
 def unique_stops(rows_config: list[dict]) -> list[str]:
@@ -85,12 +89,29 @@ def run_showcase(config: dict, pinned: str | None, stale: bool) -> None:
         time.sleep(TICK_SECONDS)
 
 
+def run_night(config: dict) -> None:
+    """Draw the night scene with the local time in a loop; no API key or 511 requests."""
+    colors = config["colors"]
+    backend = load_backend(config["display"]["backend"])
+    matrix = create_matrix(backend, config["display"])
+    canvas = matrix.CreateFrameCanvas()
+    fonts = load_fonts(backend)
+    assets = load_night_assets()
+
+    start = time.monotonic()
+    while True:
+        draw_night(canvas, backend, fonts, assets, datetime.now(), time.monotonic() - start, colors)
+        canvas = show(matrix, canvas)
+        time.sleep(NIGHT_TICK_SECONDS)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Muni departure board for an RGB LED matrix")
     parser.add_argument("--config", default="config.yaml", help="path to the YAML config (default: config.yaml)")
     parser.add_argument("--showcase", action="store_true", help="cycle the candidate layouts with sample data")
     parser.add_argument("--layout", choices=LAYOUTS, help="pin one candidate layout (implies --showcase)")
     parser.add_argument("--stale", action="store_true", help="draw showcase times in yellow (implies --showcase)")
+    parser.add_argument("--night", action="store_true", help="preview the night scene with the local time")
     args = parser.parse_args()
 
     logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -100,6 +121,9 @@ def main() -> None:
     except ValueError as error:
         logger.error("%s: %s", args.config, error)
         sys.exit(2)
+    if args.night:
+        run_night(config)
+        return
     if args.showcase or args.layout or args.stale:
         run_showcase(config, args.layout, args.stale)
         return
