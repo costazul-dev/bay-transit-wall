@@ -6,6 +6,12 @@ api:
   # this value and the number of distinct stop codes below.
   max_requests_per_hour: 50
 
+# Where the fetch schedule and cached arrivals are saved after each fetch round, so a
+# restart neither spends extra 511 requests nor blanks the rows. Must be writable; a
+# missing file means a cold start. The systemd unit provides /run/bay-transit-wall,
+# which survives service restarts but not reboots.
+state_path: /run/bay-transit-wall/state.json
+
 # One row per line. Direction is implied by the stop_code; when one stop code
 # serves both directions, set `direction` to the 511 DirectionRef to keep
 # (e.g. "N"/"S" for the T, "IB"/"OB" for buses).

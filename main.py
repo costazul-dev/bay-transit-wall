@@ -19,6 +19,7 @@ from display.designs import DESIGNS, load_icons
 from display.layout import build_rows
 from display.render import create_matrix, draw_rows, load_backend, load_font, load_fonts, show
 from display.showcase import LAYOUT_SECONDS, LAYOUTS, LINE_SECONDS, SAMPLE_CARDS, TICK_SECONDS, showcase_frame
+from state import load_state, save_state
 from transit.fetch import fetch_interval_seconds, get_stop_monitoring
 from transit.parse import Arrival, parse_arrivals
 
@@ -120,15 +121,25 @@ def main() -> None:
     canvas = matrix.CreateFrameCanvas()
     font = load_font(backend, display_config["font"])
 
-    arrivals_by_stop: dict[str, list[Arrival]] = {}
-    last_success_by_stop: dict[str, datetime | None] = {}
-    next_fetch_at: datetime | None = None
+    state_path = config["state_path"]
+    arrivals_by_stop: dict[str, list[Arrival]]
+    last_success_by_stop: dict[str, datetime | None]
+    next_fetch_at, arrivals_by_stop, last_success_by_stop = load_state(state_path)
+    # A schedule further out than one interval comes from a changed config or a clock jump;
+    # honoring it could postpone fetching indefinitely.
+    if next_fetch_at is not None and next_fetch_at > datetime.now(timezone.utc) + timedelta(seconds=interval):
+        logger.info("discarding saved next fetch at %s; more than one interval away", next_fetch_at.isoformat())
+        next_fetch_at = None
 
     while True:
         now = datetime.now(timezone.utc)
         if next_fetch_at is None or now >= next_fetch_at:
             refresh_all(api_key, agency, stops, arrivals_by_stop, last_success_by_stop, now)
             next_fetch_at = now + timedelta(seconds=interval)
+            try:
+                save_state(state_path, next_fetch_at, arrivals_by_stop, last_success_by_stop)
+            except OSError as error:
+                logger.warning("could not save state to %s: %s", state_path, error)
         rows = build_rows(rows_config, arrivals_by_stop, last_success_by_stop, now, max_age_seconds, grace_seconds)
         draw_rows(canvas, backend, font, rows, colors)
         canvas = show(matrix, canvas)
