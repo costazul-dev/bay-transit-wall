@@ -18,6 +18,8 @@ Each row shows one direction, set by the configured `stop_code`. When a stop cod
 
 ```
 main.py                  Orchestrator: load config, fetch, render, loop
+night.py                 When night mode starts and when fetching resumes
+state.py                 Saved fetch schedule, cached arrivals and night mode
 transit/                 511 API access and response parsing
 display/                 Layout and rendering on the LED matrix
 display/designs.py       Candidate layouts A-E drawn from showcase cards
@@ -72,6 +74,25 @@ copied before this key existed fails validation until `state_path` is added.
 511 keys are limited to 60 requests/hour by default. The fetch interval is
 derived from the number of distinct stop codes and `api.max_requests_per_hour`
 (default `50`).
+
+### Night Mode
+
+When service ends overnight, `main.py` switches to the night scene (see
+`--night` below). Night mode starts on the first fetch round where every row
+shows `--` and no row is stale, so failing fetches never trigger it. The panel
+cuts to `display.night_brightness` (default `15`) with no fade, and the scene
+redraws every `night.tick_seconds`.
+
+No 511 requests are made during night mode. Fetching resumes at
+`night.resume_polling`, a 24-hour local time (default `"05:00"`), on the usual
+interval while the night scene stays up. The board returns to departures at
+`display.brightness` on the first round where any row has arrivals.
+`night.resume_polling` and the clock use the system's local time zone, so set
+it on the Pi (see [docs/PiSetup.md](docs/PiSetup.md)). The pause is saved with
+the rest of the state, so a restart during the night does not fetch. A
+`config.yaml` copied before night mode existed fails validation until the
+`night` section and `display.night_brightness` are added; see
+`config.yaml.example`.
 
 ### Showcase Mode
 

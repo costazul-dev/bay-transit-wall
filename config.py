@@ -6,6 +6,7 @@ import dotenv
 import yaml
 
 from display.render import BACKEND_MODULES
+from night import parse_clock
 
 API_KEY_VAR = "API_511_KEY"
 
@@ -18,10 +19,13 @@ REQUIRED_KEYS = (
     "display.redraw_seconds",
     "display.font",
     "display.brightness",
+    "display.night_brightness",
     "display.hardware.rows",
     "display.hardware.cols",
     "display.hardware.hardware_mapping",
     "display.hardware.gpio_slowdown",
+    "night.resume_polling",
+    "night.tick_seconds",
 )
 # Colors the drawing code names directly, in addition to each row's `color`.
 FIXED_COLORS = ("white", "yellow", "gray", "dim")
@@ -52,6 +56,16 @@ def _is_rgb(value) -> bool:
         and len(value) == 3
         and all(isinstance(channel, int) and not isinstance(channel, bool) and 0 <= channel <= 255 for channel in value)
     )
+
+
+def _is_int_between(value, low: int, high: int) -> bool:
+    """True for an int (not a bool) in `low`-`high`."""
+    return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
+def _is_positive_number(value) -> bool:
+    """True for an int or float (not a bool) above zero."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
 
 
 def validate_config(config: dict) -> None:
@@ -108,6 +122,20 @@ def validate_config(config: dict) -> None:
             problems.append(f"display.backend {display['backend']!r} must be one of {sorted(BACKEND_MODULES)}")
         if "font" in display and not os.path.isfile(str(display["font"])):
             problems.append(f"display.font {display['font']!r} does not exist")
+        if "night_brightness" in display and not _is_int_between(display["night_brightness"], 0, 100):
+            problems.append("display.night_brightness must be an int in 0-100")
+
+    night = config.get("night")
+    if "night" in config and not isinstance(night, dict):
+        problems.append("night must be a mapping")
+    elif isinstance(night, dict):
+        if "resume_polling" in night:
+            try:
+                parse_clock(night["resume_polling"])
+            except ValueError:
+                problems.append(f"night.resume_polling {night['resume_polling']!r} must be a 24-hour \"HH:MM\" string")
+        if "tick_seconds" in night and not _is_positive_number(night["tick_seconds"]):
+            problems.append("night.tick_seconds must be a positive number")
 
     if problems:
         raise ValueError("invalid config: " + "; ".join(problems))

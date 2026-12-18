@@ -90,6 +90,12 @@ sudo cp config.yaml.example config.yaml
 sudo cp .env.example .env              # set API_511_KEY
 ```
 
+Set the time zone, which `night.resume_polling` and the night clock read:
+
+```bash
+sudo timedatectl set-timezone America/Los_Angeles
+```
+
 In `config.yaml`:
 
 - Set `display.backend: hardware`.

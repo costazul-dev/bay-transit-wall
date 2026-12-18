@@ -4,6 +4,11 @@ Fetching and drawing run on separate cadences. Each stop is fetched every
 `fetch_interval_seconds` to stay under the 511 hourly cap; rows are redrawn every
 `display.redraw_seconds` from cached arrivals so countdowns keep ticking between fetches.
 
+Once every row is out of service on fresh data, the board switches to the night scene at
+`display.night_brightness` and stops fetching until `night.resume_polling` in local time
+(see `night.py`). From then on it fetches on the usual interval, still drawing the night
+scene, and returns to departures on the first round where any row has arrivals.
+
 `--showcase` instead cycles the candidate layouts in `display/designs.py` with sample
 data and makes no API requests. `--night` likewise draws only the night scene from
 `display/night.py`, for previewing its art.
@@ -17,17 +22,16 @@ from datetime import datetime, timedelta, timezone
 
 from config import load_api_key, load_config
 from display.designs import DESIGNS, load_icons
-from display.layout import build_rows
+from display.layout import build_rows, is_stale
 from display.night import draw_night, load_night_assets
 from display.render import create_matrix, draw_rows, load_backend, load_font, load_fonts, show
 from display.showcase import LAYOUT_SECONDS, LAYOUTS, LINE_SECONDS, SAMPLE_CARDS, TICK_SECONDS, showcase_frame
+from night import next_resume_at, service_ended
 from state import load_state, save_state
 from transit.fetch import fetch_interval_seconds, get_stop_monitoring
 from transit.parse import Arrival, parse_arrivals
 
 logger = logging.getLogger("bay_transit_wall")
-
-NIGHT_TICK_SECONDS = 0.1
 
 
 def unique_stops(rows_config: list[dict]) -> list[str]:
@@ -102,7 +106,7 @@ def run_night(config: dict) -> None:
     while True:
         draw_night(canvas, backend, fonts, assets, datetime.now(), time.monotonic() - start, colors)
         canvas = show(matrix, canvas)
-        time.sleep(NIGHT_TICK_SECONDS)
+        time.sleep(config["night"]["tick_seconds"])
 
 
 def main() -> None:
@@ -132,6 +136,7 @@ def main() -> None:
     agency = config["api"]["agency"]
     rows_config = config["rows"]
     display_config = config["display"]
+    night_config = config["night"]
     colors = config["colors"]
 
     stops = unique_stops(rows_config)
@@ -144,26 +149,60 @@ def main() -> None:
     matrix = create_matrix(backend, display_config)
     canvas = matrix.CreateFrameCanvas()
     font = load_font(backend, display_config["font"])
+    fonts = load_fonts(backend)
+    night_assets = load_night_assets()
 
     state_path = config["state_path"]
     arrivals_by_stop: dict[str, list[Arrival]]
     last_success_by_stop: dict[str, datetime | None]
-    next_fetch_at, arrivals_by_stop, last_success_by_stop = load_state(state_path)
+    night_until: datetime | None
+    next_fetch_at, arrivals_by_stop, last_success_by_stop, night_until = load_state(state_path)
     # A schedule further out than one interval comes from a changed config or a clock jump;
     # honoring it could postpone fetching indefinitely.
     if next_fetch_at is not None and next_fetch_at > datetime.now(timezone.utc) + timedelta(seconds=interval):
         logger.info("discarding saved next fetch at %s; more than one interval away", next_fetch_at.isoformat())
         next_fetch_at = None
+    # `next_resume_at` is always within a day; anything later is a clock jump.
+    if night_until is not None and night_until > datetime.now(timezone.utc) + timedelta(days=1):
+        logger.info("discarding saved night mode until %s; more than a day away", night_until.isoformat())
+        night_until = None
+    night_started = time.monotonic()
+    if night_until is not None:
+        matrix.brightness = display_config["night_brightness"]
+        logger.info("resuming night mode until %s", night_until.astimezone().isoformat())
 
     while True:
         now = datetime.now(timezone.utc)
-        if next_fetch_at is None or now >= next_fetch_at:
+        paused = night_until is not None and now < night_until
+        if not paused and (next_fetch_at is None or now >= next_fetch_at):
             refresh_all(api_key, agency, stops, arrivals_by_stop, last_success_by_stop, now)
             next_fetch_at = now + timedelta(seconds=interval)
+            rows = build_rows(rows_config, arrivals_by_stop, last_success_by_stop, now, max_age_seconds, grace_seconds)
+            stale_flags = [
+                is_stale(last_success_by_stop.get(row_config["stop_code"]), now, max_age_seconds)
+                for row_config in rows_config
+            ]
+            ended = service_ended(rows, stale_flags)
+            if ended and night_until is None:
+                night_until = next_resume_at(now, night_config["resume_polling"], None)
+                night_started = time.monotonic()
+                matrix.brightness = display_config["night_brightness"]
+                logger.info("entering night mode until %s", night_until.isoformat())
+            elif not ended and night_until is not None:
+                night_until = None
+                matrix.brightness = display_config["brightness"]
+                logger.info("leaving night mode")
             try:
-                save_state(state_path, next_fetch_at, arrivals_by_stop, last_success_by_stop)
+                save_state(state_path, next_fetch_at, arrivals_by_stop, last_success_by_stop, night_until)
             except OSError as error:
                 logger.warning("could not save state to %s: %s", state_path, error)
+
+        if night_until is not None:
+            elapsed = time.monotonic() - night_started
+            draw_night(canvas, backend, fonts, night_assets, datetime.now().astimezone(), elapsed, colors)
+            canvas = show(matrix, canvas)
+            time.sleep(night_config["tick_seconds"])
+            continue
         rows = build_rows(rows_config, arrivals_by_stop, last_success_by_stop, now, max_age_seconds, grace_seconds)
         draw_rows(canvas, backend, font, rows, colors)
         canvas = show(matrix, canvas)
