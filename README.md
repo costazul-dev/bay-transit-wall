@@ -25,6 +25,10 @@ display/                 Layout and rendering on the LED matrix
 display/designs.py       Candidate layouts A-E drawn from showcase cards
 display/showcase.py      Sample cards and timing for showcase mode
 display/night.py         Night scene: 24-hour clock, moon, stars, sleeping monkey
+display/animation.py     First boot animation contract, player and board_frame
+display/welcome.py       Generic first boot welcome animation
+first_boot.py            Counts the starts that played the first boot animation
+custom/                  Custom first boot animations (ignored by git)
 assets/                  PNG pixel art drawn on the display
 assets/icons/            Vehicle icons for layouts D and E
 assets/night/            Moon, branch, monkey and z sprites for the night scene
@@ -118,6 +122,64 @@ as a 24-hour clock, a moon, twinkling stars, and a monkey asleep on a branch,
 breathing once every 6 s. The art is drafted in `assets/night/`
 (`moon.png`, `branch.png`, `monkey_0.png` to `monkey_3.png`, `z_0.png`,
 `z_1.png`) and can be redrawn in Pixelorama following the steps below.
+
+### First Boot Animation
+
+On its first start, the board plays a welcome of about 15 s before any departures:
+"Welcome to Bay Area Transit" fades in, then a line saying the board shows live
+arrival times for your transit lines, then the rows from `config.yaml` slide in from
+the right and hold exactly as the departure board draws them. `main.py` fetches once
+before it starts, so the board scene shows real countdowns and the hand-off to the
+fetch loop has no visible jump.
+
+```bash
+python main.py --first-boot          # play it in a loop with sample rows; no 511 requests, marker untouched
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `first_boot.enabled` | `true` | Play the animation at all |
+| `first_boot.plays` | `1` | How many starts play it |
+| `first_boot.animation` | `display.welcome` | The module to play |
+| `first_boot.marker_path` | `/boot/firmware/bay-transit-wall-first-boot` | Counts completed plays; must survive reboots. On macOS use `tmp/first-boot` |
+| `first_boot.remount` | `/boot/firmware` | Remounted read-write while the marker is written; empty on macOS |
+
+The count goes up only once an animation has played to the end, so a board
+unplugged partway through plays it again. With the read-only overlay the marker
+lives on the boot partition, which `first_boot.py` remounts read-write only while it
+writes the count. To play it again, delete the marker; see
+[docs/PiSetup.md](docs/PiSetup.md#resetting-the-first-boot-animation) on the Pi.
+
+#### Custom animations
+
+Put a module in `custom/`, which git ignores, and name it in `first_boot.animation`,
+e.g. `custom.my_animation`. It follows the contract in `display/animation.py`:
+
+```python
+from display.animation import board_frame
+
+class MyAnimation:
+    seconds = 10.0
+
+    def __init__(self, config, rows):
+        self.config, self.rows = config, rows
+
+    def frame(self, elapsed):            # a 128x64 RGB PIL.Image.Image
+        return board_frame(self.config, self.rows())
+
+def build(config, rows):                 # rows() returns the board's current rows
+    return MyAnimation(config, rows)
+```
+
+`play` calls `frame` at 30 fps and last with `elapsed == seconds`; end on
+`board_frame(config, rows())` for a seamless hand-off. `board_frame` also takes
+per-row `offsets` to slide rows in. Fonts in `fonts/` load into Pillow with
+`display.animation.load_pil_font`. `config.py` checks at startup that the module
+imports and exposes `build`. If the animation still fails while it is built or
+played, for example on a caption that does not fit, `main.py` logs the error, skips
+to departures and leaves the count alone, so the service keeps running; check the
+log with `journalctl -u bay-transit-wall`, or preview with `--first-boot`, which
+shows the error directly.
 
 ### Assets
 

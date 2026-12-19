@@ -65,3 +65,18 @@ night:
   resume_polling: "05:00"
   # Frame interval while the night scene is shown.
   tick_seconds: 0.25
+
+# An animation that plays on the first starts of the board, then never again; it ends on the
+# live departures. Preview it with `python main.py --first-boot`.
+first_boot:
+  enabled: true
+  # How many starts play the animation.
+  plays: 1
+  # The module to play. A custom animation goes in custom/ (ignored by git) and is named here,
+  # e.g. custom.my_animation; see display/animation.py for what it must expose.
+  animation: display.welcome
+  # Counts the starts that played the animation to the end. It must survive reboots: with the
+  # read-only overlay, keep it on the boot partition. On macOS use tmp/first-boot.
+  marker_path: /boot/firmware/bay-transit-wall-first-boot
+  # Mount point remounted read-write while the marker is written. Leave empty on macOS.
+  remount: /boot/firmware
