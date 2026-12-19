@@ -54,6 +54,9 @@ display:
     # Panel's color channel order; the Adafruit 6484 is wired BGR. Set BGR (or another order)
     # if red and blue look swapped.
     rgb_sequence: RGB
+    # Rotation of the whole image in degrees: 0, or 180 for a panel mounted upside down.
+    # Only 0 and 180 are accepted; 90 and 270 would not fit the 128x64 layouts.
+    rotate: 0
 
 # Night mode starts when every row shows `--` on fresh data. No 511 requests are made
 # until resume_polling, local 24-hour time (set the Pi's timezone); then fetching resumes

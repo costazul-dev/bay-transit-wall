@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `display.hardware.rotate`: `180` flips the whole image for a panel mounted upside
+  down, through the matrix's `Rotate:180` pixel mapper; `0` (the default) leaves it
+  as is. `config.py` `validate_config` rejects any other value.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

@@ -102,6 +102,8 @@ In `config.yaml`:
 - Set the real `stop_code` for each row.
 - Set `display.hardware.rgb_sequence: BGR` for the Adafruit 6484 panel, which is
   wired BGR; with the default `RGB`, red and blue are swapped.
+- Set `display.hardware.rotate: 180` if the panel is mounted upside down. Only
+  `0` (the default) and `180` are accepted.
 - Tune `display.hardware.gpio_slowdown` for the Pi model. `4` works on the Pi 4.
   Faster boards need a higher value; raise it if the panel flickers or shows
   garbage, lower it if the refresh rate is too low. Upstream's README lists

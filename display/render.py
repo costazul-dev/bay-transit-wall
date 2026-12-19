@@ -35,7 +35,7 @@ def load_backend(name: str) -> ModuleType:
 
 
 def create_matrix(backend: ModuleType, display_config: dict):
-    """An `RGBMatrix` configured from `display.hardware` and `display.brightness`."""
+    """An `RGBMatrix` configured from `display.hardware` and `display.brightness`; `rotate: 180` flips the image."""
     hardware = display_config["hardware"]
     options = backend.RGBMatrixOptions()
     options.rows = hardware["rows"]
@@ -44,6 +44,8 @@ def create_matrix(backend: ModuleType, display_config: dict):
     options.gpio_slowdown = hardware["gpio_slowdown"]
     options.led_rgb_sequence = hardware.get("rgb_sequence", "RGB")
     options.brightness = display_config["brightness"]
+    if hardware.get("rotate", 0) == 180:
+        options.pixel_mapper_config = "Rotate:180"
     return backend.RGBMatrix(options=options)
 
 
