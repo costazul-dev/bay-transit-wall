@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `first_boot.remount` read-write, so it survives reboots and the read-only overlay.
   `first_boot.animation` swaps in a custom module from the git-ignored `custom/`,
   written against `display/animation.py`; `python main.py --first-boot` previews it.
+  An animation that fails while it is built or played is logged and skipped, so
+  the board goes straight to departures instead of crashing.
 
 ## [0.2.0] - 2026-12-18
 

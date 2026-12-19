@@ -26,7 +26,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from config import load_api_key, load_config
-from display.animation import load_animation, play
+from display.animation import load_animation, play, play_safely
 from display.designs import DESIGNS, load_icons
 from display.layout import Row, build_rows, format_times, is_stale
 from display.night import draw_night, load_night_assets
@@ -219,8 +219,9 @@ def main() -> None:
             )
 
         logger.info("first boot: playing %s", first_boot["animation"])
-        canvas = play(matrix, canvas, load_animation(first_boot["animation"])(config, live_rows))
-        record_play(first_boot["marker_path"], first_boot.get("remount") or None)
+        canvas, played = play_safely(matrix, canvas, first_boot["animation"], config, live_rows)
+        if played:
+            record_play(first_boot["marker_path"], first_boot.get("remount") or None)
         try:
             save_state(state_path, next_fetch_at, arrivals_by_stop, last_success_by_stop, night_until)
         except OSError as error:

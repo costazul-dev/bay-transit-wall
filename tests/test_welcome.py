@@ -7,7 +7,7 @@ import yaml
 from PIL import Image, ImageChops
 
 from display import welcome
-from display.animation import board_frame, load_animation, play
+from display.animation import board_frame, load_animation, play, play_safely
 from display.layout import Row
 from display.render import PANEL_HEIGHT, PANEL_WIDTH, draw_rows, load_font
 
@@ -86,6 +86,10 @@ def test_rows_start_off_the_panel(config, animation):
 class FakeCanvas:
     def __init__(self, log):
         self.log = log
+        self.cleared = False
+
+    def Clear(self):
+        self.cleared = True
 
     def SetImage(self, image):
         self.log.append(image)
@@ -128,3 +132,48 @@ def test_custom_module_loads_and_plays(tmp_path, monkeypatch, config):
     assert isinstance(canvas, FakeCanvas)
     assert len(matrix.frames) >= 2
     assert matrix.frames[-1].getpixel((0, 0)) == (0, 0, 255)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "raise RuntimeError('broken at import')\n",
+        "def build(config, rows):\n    raise ValueError('caption too wide')\n",
+        "class Bad:\n    seconds = 1.0\n    def frame(self, elapsed):\n        raise KeyError('missing art')\n"
+        "def build(config, rows):\n    return Bad()\n",
+    ],
+)
+def test_broken_animation_is_skipped_not_raised(tmp_path, monkeypatch, config, caplog, source):
+    package = tmp_path / "broken_test_pkg"
+    package.mkdir()
+    (package / "anim.py").write_text(source)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    matrix = FakeMatrix()
+    start = FakeCanvas(matrix.frames)
+    try:
+        canvas, played = play_safely(matrix, start, "broken_test_pkg.anim", config, lambda: ROWS)
+    finally:
+        for name in ("broken_test_pkg.anim", "broken_test_pkg"):
+            sys.modules.pop(name, None)
+    assert played is False
+    assert canvas is start and canvas.cleared
+    assert "skipping to departures" in caplog.text
+
+
+def test_working_animation_reports_played(tmp_path, monkeypatch, config):
+    package = tmp_path / "working_test_pkg"
+    package.mkdir()
+    (package / "anim.py").write_text(
+        "from PIL import Image\n"
+        "class Blank:\n    seconds = 0.05\n    def frame(self, elapsed):\n        return Image.new('RGB', (128, 64))\n"
+        "def build(config, rows):\n    return Blank()\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    matrix = FakeMatrix()
+    try:
+        _, played = play_safely(matrix, FakeCanvas(matrix.frames), "working_test_pkg.anim", config, lambda: ROWS)
+    finally:
+        for name in ("working_test_pkg.anim", "working_test_pkg"):
+            sys.modules.pop(name, None)
+    assert played is True
+    assert matrix.frames

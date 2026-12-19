@@ -15,6 +15,7 @@ ignores, and is named in `first_boot.animation`, e.g. `custom.my_animation`.
 """
 
 import importlib
+import logging
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,8 @@ from display.layout import Row
 from display.render import BADGE_GAP, BADGE_PADDING, BADGE_TEXT_RGB, PANEL_HEIGHT, PANEL_WIDTH, row_top, show
 
 FRAME_SECONDS = 1 / 30
+
+logger = logging.getLogger("bay_transit_wall")
 
 
 class Animation(Protocol):
@@ -55,6 +58,22 @@ def play(matrix, canvas, animation: Animation):
         if elapsed >= animation.seconds:
             return canvas
         time.sleep(max(0.0, FRAME_SECONDS - (time.monotonic() - frame_start)))
+
+
+def play_safely(matrix, canvas, name: str, config: dict, rows: Callable[[], list[Row]]):
+    """Load, build and play the animation `name`; returns `(canvas, played)`.
+
+    Any exception from the module, while importing, building or drawing a frame, is logged and
+    swallowed with `played` False, so a broken custom animation (e.g. a caption that does not
+    fit) skips straight to departures instead of crashing the service into a restart loop.
+    """
+    try:
+        animation = load_animation(name)(config, rows)
+        return play(matrix, canvas, animation), True
+    except Exception:  # noqa: BLE001 - a custom animation must never take the board down
+        logger.exception("first boot: animation %s failed; skipping to departures", name)
+        canvas.Clear()
+        return canvas, False
 
 
 def load_pil_font(path: str | Path) -> ImageFont.ImageFont:

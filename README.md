@@ -175,7 +175,11 @@ def build(config, rows):                 # rows() returns the board's current ro
 `board_frame(config, rows())` for a seamless hand-off. `board_frame` also takes
 per-row `offsets` to slide rows in. Fonts in `fonts/` load into Pillow with
 `display.animation.load_pil_font`. `config.py` checks at startup that the module
-imports and exposes `build`.
+imports and exposes `build`. If the animation still fails while it is built or
+played, for example on a caption that does not fit, `main.py` logs the error, skips
+to departures and leaves the count alone, so the service keeps running; check the
+log with `journalctl -u bay-transit-wall`, or preview with `--first-boot`, which
+shows the error directly.
 
 ### Assets
 
