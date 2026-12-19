@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from display.render import PANEL_HEIGHT, create_matrix, row_top
+from display.render import BADGE_PADDING, PANEL_HEIGHT, badge_width, create_matrix, row_top
 
 
 def test_three_rows_fill_panel_top_to_bottom():
@@ -42,3 +42,23 @@ def test_rotate_180_sets_pixel_mapper():
 def test_no_rotation_leaves_pixel_mapper_unset(hardware_extra):
     options = create_matrix(_fake_backend(), _display_config(**hardware_extra))
     assert not hasattr(options, "pixel_mapper_config")
+
+
+class MonoFont:
+    """A monospaced font as `text_width` sees it, 9 px per character like `fonts/9x18.bdf`."""
+
+    def CharacterWidth(self, codepoint):
+        return 9
+
+
+THREE_CHAR_BADGE = 3 * 9 + 2 * BADGE_PADDING
+
+
+@pytest.mark.parametrize("lines", [["T"], ["45"], ["38R"], []])
+def test_badge_fits_at_least_three_characters(lines):
+    assert badge_width(MonoFont(), lines) == THREE_CHAR_BADGE
+
+
+def test_badge_widens_for_a_longer_route():
+    assert badge_width(MonoFont(), ["KBUS"]) == 4 * 9 + 2 * BADGE_PADDING
+    assert badge_width(MonoFont(), ["T", "KBUS", "45"]) == 4 * 9 + 2 * BADGE_PADDING

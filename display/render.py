@@ -18,6 +18,8 @@ BACKEND_MODULES = {
 PANEL_WIDTH = 128
 PANEL_HEIGHT = 64
 BADGE_PADDING = 2
+# Badges fit at least this many characters, so short routes (`T`, `1`) line up with `38R`.
+BADGE_MIN_CHARS = 3
 BADGE_GAP = 3
 BADGE_TEXT_RGB = [255, 255, 255]
 FONTS_DIR = Path(__file__).resolve().parent.parent / "fonts"
@@ -76,33 +78,50 @@ def text_width(font, text: str) -> int:
     return sum(font.CharacterWidth(ord(char)) for char in text)
 
 
-def draw_badge(canvas, backend: ModuleType, font, x: int, y: int, line: str, rgb: list[int]) -> int:
-    """Filled rectangle in `rgb` with the route in white, top-left at (`x`, `y`); returns the badge width."""
-    width = text_width(font, line) + 2 * BADGE_PADDING
+def badge_width(font, lines: list[str]) -> int:
+    """Width of a badge that fits every route in `lines`, and at least `BADGE_MIN_CHARS` characters."""
+    widest = max((text_width(font, line) for line in lines), default=0)
+    return max(text_width(font, "0" * BADGE_MIN_CHARS), widest) + 2 * BADGE_PADDING
+
+
+def draw_badge(
+    canvas, backend: ModuleType, font, x: int, y: int, line: str, rgb: list[int], width: int | None = None
+) -> int:
+    """Filled rectangle in `rgb` with the route centered in white, top-left at (`x`, `y`); returns the badge width.
+
+    `width` defaults to `badge_width(font, [line])`.
+    """
+    if width is None:
+        width = badge_width(font, [line])
     fill = to_color(backend, rgb)
     for row_y in range(y, y + font.height):
         backend.graphics.DrawLine(canvas, x, row_y, x + width - 1, row_y, fill)
-    backend.graphics.DrawText(
-        canvas, font, x + BADGE_PADDING, y + font.baseline, to_color(backend, BADGE_TEXT_RGB), line
-    )
+    text_x = x + (width - text_width(font, line)) // 2
+    backend.graphics.DrawText(canvas, font, text_x, y + font.baseline, to_color(backend, BADGE_TEXT_RGB), line)
     return width
 
 
-def draw_row(canvas, backend: ModuleType, font, y: int, row: Row, colors: dict) -> None:
+def draw_row(
+    canvas, backend: ModuleType, font, y: int, row: Row, colors: dict, width: int | None = None
+) -> None:
     """Badge at the left edge, then `row.text` in `colors[row.text_color]`, with the row's top at `y`."""
-    badge_width = draw_badge(canvas, backend, font, 0, y, row.line, colors[row.badge_color])
+    badge = draw_badge(canvas, backend, font, 0, y, row.line, colors[row.badge_color], width)
     backend.graphics.DrawText(
-        canvas, font, badge_width + BADGE_GAP, y + font.baseline, to_color(backend, colors[row.text_color]), row.text
+        canvas, font, badge + BADGE_GAP, y + font.baseline, to_color(backend, colors[row.text_color]), row.text
     )
 
 
 def draw_rows(canvas, backend: ModuleType, font, rows: list[Row], colors: dict) -> None:
-    """Clear the canvas and spread the rows evenly, first at the top edge and last at the bottom edge."""
+    """Clear the canvas and spread the rows evenly, first at the top edge and last at the bottom edge.
+
+    Every badge gets the same width, so the countdowns start in one column.
+    """
     canvas.Clear()
     if not rows:
         return
+    width = badge_width(font, [row.line for row in rows])
     for index, row in enumerate(rows):
-        draw_row(canvas, backend, font, row_top(index, len(rows), font.height), row, colors)
+        draw_row(canvas, backend, font, row_top(index, len(rows), font.height), row, colors, width)
 
 
 def row_top(index: int, count: int, row_height: int) -> int:
