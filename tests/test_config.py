@@ -98,3 +98,23 @@ def test_bad_night_brightness_is_rejected(example_config, value):
     config["display"]["night_brightness"] = value
     with pytest.raises(ValueError, match="display.night_brightness"):
         validate_config(config)
+
+
+def test_rotate_180_is_valid(example_config):
+    config = copy.deepcopy(example_config)
+    config["display"]["hardware"]["rotate"] = 180
+    validate_config(config)
+
+
+@pytest.mark.parametrize("value", [90, 270, "180", True, -180])
+def test_bad_rotate_is_rejected(example_config, value):
+    config = copy.deepcopy(example_config)
+    config["display"]["hardware"]["rotate"] = value
+    with pytest.raises(ValueError, match="display.hardware.rotate"):
+        validate_config(config)
+
+
+def test_missing_rotate_is_valid(example_config):
+    config = copy.deepcopy(example_config)
+    config["display"]["hardware"].pop("rotate", None)
+    validate_config(config)

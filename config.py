@@ -124,6 +124,11 @@ def validate_config(config: dict) -> None:
             problems.append(f"display.font {display['font']!r} does not exist")
         if "night_brightness" in display and not _is_int_between(display["night_brightness"], 0, 100):
             problems.append("display.night_brightness must be an int in 0-100")
+        hardware = display.get("hardware")
+        if isinstance(hardware, dict) and "rotate" in hardware:
+            rotate = hardware["rotate"]
+            if not isinstance(rotate, int) or isinstance(rotate, bool) or rotate not in (0, 180):
+                problems.append("display.hardware.rotate must be 0 or 180")
 
     night = config.get("night")
     if "night" in config and not isinstance(night, dict):
