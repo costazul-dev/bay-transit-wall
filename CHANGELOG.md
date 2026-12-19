@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `display.hardware.rotate`: `180` flips the whole image for a panel mounted upside
   down, through the matrix's `Rotate:180` pixel mapper; `0` (the default) leaves it
   as is. `config.py` `validate_config` rejects any other value.
+- First boot animation: on the first `first_boot.plays` starts (default `1`), the
+  board plays a 15 s welcome from `display/welcome.py` that says what the board is,
+  then slides in the configured rows and ends on the live departures. The count
+  lives at `first_boot.marker_path` and is written by remounting
+  `first_boot.remount` read-write, so it survives reboots and the read-only overlay.
+  `first_boot.animation` swaps in a custom module from the git-ignored `custom/`,
+  written against `display/animation.py`; `python main.py --first-boot` previews it.
 
 ## [0.2.0] - 2026-12-18
 

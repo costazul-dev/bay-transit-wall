@@ -1,5 +1,7 @@
 """Load the app config from `config.yaml` and the 511 API key from `.env`."""
 
+import importlib
+import importlib.util
 import os
 
 import dotenv
@@ -142,8 +144,49 @@ def validate_config(config: dict) -> None:
         if "tick_seconds" in night and not _is_positive_number(night["tick_seconds"]):
             problems.append("night.tick_seconds must be a positive number")
 
+    problems.extend(_first_boot_problems(config))
+
     if problems:
         raise ValueError("invalid config: " + "; ".join(problems))
+
+
+def _first_boot_problems(config: dict) -> list[str]:
+    """Problems in the optional `first_boot` section, including an `animation` that does not import."""
+    if "first_boot" not in config:
+        return []
+    first_boot = config["first_boot"]
+    if not isinstance(first_boot, dict):
+        return ["first_boot must be a mapping"]
+    problems = []
+    if not isinstance(first_boot.get("enabled"), bool):
+        problems.append("first_boot.enabled must be true or false")
+    plays = first_boot.get("plays")
+    if not (isinstance(plays, int) and not isinstance(plays, bool) and plays >= 1):
+        problems.append("first_boot.plays must be an int of at least 1")
+    for key in ("animation", "marker_path"):
+        if not (isinstance(first_boot.get(key), str) and first_boot[key]):
+            problems.append(f"first_boot.{key} must be a non-empty string")
+    if first_boot.get("remount") is not None and not isinstance(first_boot["remount"], str):
+        problems.append("first_boot.remount must be a string")
+    animation = first_boot.get("animation")
+    if isinstance(animation, str) and animation:
+        problem = _animation_problem(animation)
+        if problem:
+            problems.append(problem)
+    return problems
+
+
+def _animation_problem(name: str) -> str | None:
+    """Why the module `name` cannot be played as a first boot animation, or None when it imports and exposes `build`."""
+    try:
+        if importlib.util.find_spec(name) is None:
+            return f"first_boot.animation {name!r} is not an importable module"
+        module = importlib.import_module(name)
+    except Exception as error:  # noqa: BLE001 - any import failure in a custom module is a config problem
+        return f"first_boot.animation {name!r} does not import: {error}"
+    if not callable(getattr(module, "build", None)):
+        return f"first_boot.animation {name!r} does not expose build(config, rows)"
+    return None
 
 
 def load_api_key() -> str:

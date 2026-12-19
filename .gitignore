@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 config.yaml
+# Custom first boot animations, named in first_boot.animation
+custom/
 
 # Python
 .venv/

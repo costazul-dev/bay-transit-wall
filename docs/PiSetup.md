@@ -185,6 +185,31 @@ else written at runtime is lost at reboot too:
   filesystem. Make changes with the overlay disabled, as described in
   [Updating the Device](#updating-the-device).
 
+## Resetting the First Boot Animation
+
+The first boot animation plays until `first_boot.marker_path` counts
+`first_boot.plays` completed plays, and every test boot adds one. Reset the count
+last, before handing the board over:
+
+1. Stop the service, so a restart cannot play the animation and count it again:
+
+   ```bash
+   sudo systemctl stop bay-transit-wall
+   ```
+
+2. Disable the boot partition write protection (`sudo raspi-config` →
+   Performance Options → Overlay File System, as in
+   [Updating the Device](#updating-the-device)), and reboot if asked; the service
+   starts again after the reboot, so stop it again.
+3. Delete the marker:
+
+   ```bash
+   sudo rm -f /boot/firmware/bay-transit-wall-first-boot
+   ```
+
+4. Re-enable the boot partition write protection, choose not to reboot, and shut
+   down with `sudo poweroff`. Do not power the board on again until it is given.
+
 ## Updating the Device
 
 With the overlay enabled, `git pull` and file edits appear to work but are gone

@@ -118,3 +118,28 @@ def test_missing_rotate_is_valid(example_config):
     config = copy.deepcopy(example_config)
     config["display"]["hardware"].pop("rotate", None)
     validate_config(config)
+
+
+def test_missing_first_boot_is_valid(example_config):
+    config = copy.deepcopy(example_config)
+    del config["first_boot"]
+    validate_config(config)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        ("plays", 0, "first_boot.plays"),
+        ("plays", True, "first_boot.plays"),
+        ("marker_path", "", "first_boot.marker_path"),
+        ("animation", "custom.no_such_animation", "first_boot.animation"),
+        ("animation", "display.layout", "does not expose build"),
+        ("enabled", "yes", "first_boot.enabled"),
+        ("remount", 5, "first_boot.remount"),
+    ],
+)
+def test_bad_first_boot_is_rejected(example_config, key, value, message):
+    config = copy.deepcopy(example_config)
+    config["first_boot"][key] = value
+    with pytest.raises(ValueError, match=message):
+        validate_config(config)
