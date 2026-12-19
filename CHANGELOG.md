@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   An animation that fails while it is built or played is logged and skipped, so
   the board goes straight to departures instead of crashing.
 
+### Changed
+- Route badges now share one width that fits at least three characters (`38R`),
+  with the route centered, so every row's countdown starts in the same column.
+  A longer route widens every badge equally. `display/render.py` `draw_rows` and
+  `display/animation.py` `board_frame` both use it, so animations that end on
+  `board_frame` still match the board pixel for pixel.
+
 ### Fixed
 - The service now keeps root after the LED matrix starts. `rgbmatrix` switched the
   process to the `daemon` user by default, so saving state to

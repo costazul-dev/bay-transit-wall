@@ -73,6 +73,8 @@ def test_last_frame_matches_draw_rows(config, animation):
     [
         [Row("38R", "red", "2, 10", "white"), Row("24", "blue", "6", "white"), Row("1", "blue", "--", "gray")],
         [Row("N", "red", "4", "white")],
+        [Row("T", "red", "3, 12", "white"), Row("1", "blue", "5", "white"), Row("45", "blue", "8, 20", "white")],
+        [Row("KBUS", "red", "2", "white"), Row("T", "blue", "7", "white"), Row("45", "blue", "--", "gray")],
     ],
 )
 def test_board_frame_matches_draw_rows(config, rows):

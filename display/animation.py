@@ -24,7 +24,7 @@ from typing import Protocol
 from PIL import BdfFontFile, Image, ImageDraw, ImageFont
 
 from display.layout import Row
-from display.render import BADGE_GAP, BADGE_PADDING, BADGE_TEXT_RGB, PANEL_HEIGHT, PANEL_WIDTH, row_top, show
+from display.render import BADGE_GAP, BADGE_MIN_CHARS, BADGE_PADDING, BADGE_TEXT_RGB, PANEL_HEIGHT, PANEL_WIDTH, row_top, show
 
 FRAME_SECONDS = 1 / 30
 
@@ -94,7 +94,7 @@ def bdf_height(path: str | Path) -> int:
 def board_frame(config: dict, rows: list[Row], offsets: list[float] | None = None) -> Image.Image:
     """`rows` drawn as `display/render.py` `draw_rows` draws them, each shifted right by its offset.
 
-    Uses `display.font`, the same `row_top` spacing, badge padding and colors, so an animation
+    Uses `display.font`, the same `row_top` spacing, shared badge width, padding and colors, so an animation
     whose last frame is `board_frame(config, rows)` matches the departure board pixel for pixel.
     """
     frame = Image.new("RGB", (PANEL_WIDTH, PANEL_HEIGHT))
@@ -105,14 +105,16 @@ def board_frame(config: dict, rows: list[Row], offsets: list[float] | None = Non
     height = bdf_height(font_path)
     colors = config["colors"]
     draw = ImageDraw.Draw(frame)
+    widest = max(font.getlength(row.line) for row in rows)
+    width = round(max(font.getlength("0" * BADGE_MIN_CHARS), widest)) + 2 * BADGE_PADDING
     for index, row in enumerate(rows):
         offset = round(offsets[index]) if offsets and index < len(offsets) else 0
         if offset >= PANEL_WIDTH:
             continue
         y = row_top(index, len(rows), height)
-        width = round(font.getlength(row.line)) + 2 * BADGE_PADDING
         draw.rectangle((offset, y, offset + width - 1, y + height - 1), fill=tuple(colors[row.badge_color]))
-        draw.text((offset + BADGE_PADDING, y), row.line, font=font, fill=tuple(BADGE_TEXT_RGB))
+        text_x = offset + (width - round(font.getlength(row.line))) // 2
+        draw.text((text_x, y), row.line, font=font, fill=tuple(BADGE_TEXT_RGB))
         draw.text((offset + width + BADGE_GAP, y), row.text, font=font, fill=tuple(colors[row.text_color]))
     return frame
 
