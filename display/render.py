@@ -44,6 +44,11 @@ def create_matrix(backend: ModuleType, display_config: dict):
     options.gpio_slowdown = hardware["gpio_slowdown"]
     options.led_rgb_sequence = hardware.get("rgb_sequence", "RGB")
     options.brightness = display_config["brightness"]
+    # `rgbmatrix` switches to the `daemon` user after setting up the GPIO by default. The service
+    # runs as root (`deploy/bay-transit-wall.service`) and needs it after that: to write
+    # `state_path` in the root-owned `/run/bay-transit-wall`, and for `first_boot.py` to remount
+    # the boot partition and write the play count.
+    options.drop_privileges = False
     if hardware.get("rotate", 0) == 180:
         options.pixel_mapper_config = "Rotate:180"
     return backend.RGBMatrix(options=options)
