@@ -28,6 +28,11 @@ def _display_config(**hardware_extra):
     return {"brightness": 60, "hardware": {**hardware, **hardware_extra}}
 
 
+def test_matrix_keeps_root_privileges():
+    options = create_matrix(_fake_backend(), _display_config())
+    assert options.drop_privileges is False
+
+
 def test_rotate_180_sets_pixel_mapper():
     options = create_matrix(_fake_backend(), _display_config(rotate=180))
     assert options.pixel_mapper_config == "Rotate:180"

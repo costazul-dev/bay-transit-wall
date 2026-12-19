@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   An animation that fails while it is built or played is logged and skipped, so
   the board goes straight to departures instead of crashing.
 
+### Fixed
+- The service now keeps root after the LED matrix starts. `rgbmatrix` switched the
+  process to the `daemon` user by default, so saving state to
+  `/run/bay-transit-wall` failed with `Permission denied` on every fetch, and the
+  first boot play count could not be written to the boot partition.
+  `display/render.py` `create_matrix` sets `drop_privileges = False`.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
